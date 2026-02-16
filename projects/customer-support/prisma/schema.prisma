@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../database/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─── Enums ───────────────────────────────────────────────
+
+enum OrgType {
+  FULFILLMENT
+  SELLER
+}
+
+enum AgentRole {
+  ADMIN
+  AGENT
+}
+
+enum TicketStatus {
+  NEW_AI
+  PENDING_FULFILLMENT
+  PENDING_SELLER
+  WAITING_ON_BUYER
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum AuthorType {
+  BUYER
+  AI
+  AGENT_FULFILLMENT
+  AGENT_SELLER
+  SYSTEM
+}
+
+enum CategoryTargetOrgType {
+  FULFILLMENT
+  SELLER
+  BOTH
+}
+
+enum CategoryActorType {
+  AI
+  AGENT_FULFILLMENT
+  AGENT_SELLER
+}
+
+enum TemplateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ─── Models ──────────────────────────────────────────────
+
+model Organization {
+  orgId            String  @id @default(uuid()) @map("org_id") @db.Char(36)
+  name             String  @db.VarChar(255)
+  type             OrgType
+  aiSupportEnabled Boolean @default(false) @map("ai_support_enabled")
+  aiSupportTier    String? @map("ai_support_tier") @db.VarChar(50)
+  defaultLineId    String? @map("default_line_id") @db.Char(36)
+  logoUrl          String? @map("logo_url") @db.VarChar(500)
+  brandingJson     Json?   @map("branding_json")
+  contactEmail     String? @map("contact_email") @db.VarChar(255)
+  contactPhone     String? @map("contact_phone") @db.VarChar(50)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  defaultLine      WhatsappLine?  @relation("OrgDefaultLine", fields: [defaultLineId], references: [lineId])
+  whatsappLines    WhatsappLine[] @relation("OrgLines")
+  agents           Agent[]
+  sellerOrders     Order[]        @relation("SellerOrders")
+  sellerTickets    Ticket[]       @relation("SellerTickets")
+  ownedTickets     Ticket[]       @relation("OwnerTickets")
+  statusHistory    TicketStatusHistory[]
+  sellerTemplates  SellerTemplate[]
+
+  @@map("organizations")
+}
+
+model WhatsappLine {
+  lineId        String  @id @default(uuid()) @map("line_id") @db.Char(36)
+  orgId         String  @map("org_id") @db.Char(36)
+  phoneNumberId String  @unique @map("phone_number_id") @db.VarChar(100)
+  wabaId        String  @map("waba_id") @db.VarChar(100)
+  accessToken   String? @map("access_token") @db.Text
+  isShared      Boolean @default(false) @map("is_shared")
+  displayName   String? @map("display_name") @db.VarChar(100)
+
+  organization      Organization     @relation("OrgLines", fields: [orgId], references: [orgId])
+  defaultForOrgs    Organization[]   @relation("OrgDefaultLine")
+  sellerTemplates   SellerTemplate[]
+
+  @@map("whatsapp_lines")
+}
+
+model Agent {
+  agentId   String    @id @default(uuid()) @map("agent_id") @db.Char(36)
+  orgId     String    @map("org_id") @db.Char(36)
+  name      String    @db.VarChar(255)
+  email     String    @unique @db.VarChar(255)
+  role      AgentRole @default(AGENT)
+  isActive  Boolean   @default(true) @map("is_active")
+  avatarUrl String?   @map("avatar_url") @db.VarChar(500)
+  isOnline  Boolean   @default(false) @map("is_online")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  organization      Organization          @relation(fields: [orgId], references: [orgId])
+  assignedTickets   Ticket[]              @relation("AssignedAgent")
+  resolvedTickets   Ticket[]              @relation("ResolvedByAgent")
+  closedTickets     Ticket[]              @relation("ClosedByAgent")
+  transferredTickets Ticket[]             @relation("TransferredFromAgent")
+  statusHistory     TicketStatusHistory[]
+
+  @@map("agents")
+}
+
+model Buyer {
+  buyerId    String   @id @default(uuid()) @map("buyer_id") @db.Char(36)
+  whatsappId String   @unique @map("whatsapp_id") @db.VarChar(50)
+  name       String?  @db.VarChar(255)
+  phone      String?  @db.VarChar(50)
+  email      String?  @db.VarChar(255)
+  address    String?  @map("address") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  orders  Order[]
+  tickets Ticket[]
+
+  @@map("buyers")
+}
+
+model Order {
+  orderId          String   @id @default(uuid()) @map("order_id") @db.Char(36)
+  externalOrderId  String   @map("external_order_id") @db.VarChar(100)
+  sellerId         String   @map("seller_id") @db.Char(36)
+  buyerId          String   @map("buyer_id") @db.Char(36)
+  status           String?  @db.VarChar(50)
+  logisticsPayload Json?    @map("logistics_payload")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  seller  Organization @relation("SellerOrders", fields: [sellerId], references: [orgId])
+  buyer   Buyer        @relation(fields: [buyerId], references: [buyerId])
+  tickets Ticket[]
+
+  @@index([externalOrderId])
+  @@map("orders")
+}
+
+model Ticket {
+  ticketId            String         @id @default(uuid()) @map("ticket_id") @db.Char(36)
+  orderId             String         @map("order_id") @db.Char(36)
+  buyerId             String         @map("buyer_id") @db.Char(36)
+  sellerId            String         @map("seller_id") @db.Char(36)
+  status              TicketStatus
+  priority            TicketPriority @default(MEDIUM)
+  currentOwnerOrgId   String         @map("current_owner_org_id") @db.Char(36)
+  subject             String?        @db.VarChar(500)
+  description         String?        @map("description") @db.Text
+  tags                Json?          @default("[]")
+  slaDeadline         DateTime?      @map("sla_deadline")
+
+  assignedAgentId         String?   @map("assigned_agent_id") @db.Char(36)
+  assignedAt              DateTime? @map("assigned_at")
+  transferredFromAgentId  String?   @map("transferred_from_agent_id") @db.Char(36)
+
+  aiSummary           String?   @map("ai_summary") @db.Text
+  lastBuyerActivityAt DateTime? @map("last_buyer_activity_at")
+  closeReason         String?   @map("close_reason") @db.VarChar(255)
+  resolvedByAgentId   String?   @map("resolved_by_agent_id") @db.Char(36)
+  closedByAgentId     String?   @map("closed_by_agent_id") @db.Char(36)
+  closedAt            DateTime? @map("closed_at")
+
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  order               Order        @relation(fields: [orderId], references: [orderId])
+  buyer               Buyer        @relation(fields: [buyerId], references: [buyerId])
+  seller              Organization @relation("SellerTickets", fields: [sellerId], references: [orgId])
+  currentOwner        Organization @relation("OwnerTickets", fields: [currentOwnerOrgId], references: [orgId])
+  assignedAgent       Agent?       @relation("AssignedAgent", fields: [assignedAgentId], references: [agentId])
+  resolvedByAgent     Agent?       @relation("ResolvedByAgent", fields: [resolvedByAgentId], references: [agentId])
+  closedByAgent       Agent?       @relation("ClosedByAgent", fields: [closedByAgentId], references: [agentId])
+  transferredFromAgent Agent?      @relation("TransferredFromAgent", fields: [transferredFromAgentId], references: [agentId])
+
+  messages        Message[]
+  categoryHistory TicketCategoryHistory[]
+  statusHistory   TicketStatusHistory[]
+
+  @@index([status])
+  @@index([assignedAgentId, status])
+  @@index([lastBuyerActivityAt])
+  @@map("tickets")
+}
+
+model Message {
+  messageId         String     @id @default(uuid()) @map("message_id") @db.Char(36)
+  ticketId          String     @map("ticket_id") @db.Char(36)
+  authorType        AuthorType @map("author_type")
+  authorId          String?    @map("author_id") @db.Char(36)
+  contentText       String?    @map("content_text") @db.Text
+  contentType       String     @default("text") @map("content_type") @db.VarChar(50)
+  isInternal        Boolean    @default(false) @map("is_internal")
+  isRead            Boolean    @default(false) @map("is_read")
+  whatsappMessageId String?    @map("whatsapp_message_id") @db.VarChar(255)
+  createdAt         DateTime   @default(now()) @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [ticketId])
+
+  @@index([ticketId, createdAt])
+  @@map("messages")
+}
+
+model Category {
+  categoryId    String              @id @default(uuid()) @map("category_id") @db.Char(36)
+  name          String              @db.VarChar(100)
+  targetOrgType CategoryTargetOrgType @map("target_org_type")
+
+  ticketHistory TicketCategoryHistory[]
+
+  @@map("categories")
+}
+
+model TicketCategoryHistory {
+  historyId      String           @id @default(uuid()) @map("history_id") @db.Char(36)
+  ticketId       String           @map("ticket_id") @db.Char(36)
+  categoryId     String           @map("category_id") @db.Char(36)
+  setByActorType CategoryActorType @map("set_by_actor_type")
+  actorId        String           @map("actor_id") @db.Char(36)
+  timestamp      DateTime         @default(now())
+
+  ticket   Ticket   @relation(fields: [ticketId], references: [ticketId])
+  category Category @relation(fields: [categoryId], references: [categoryId])
+
+  @@map("ticket_category_history")
+}
+
+model TicketStatusHistory {
+  historyId  String    @id @default(uuid()) @map("history_id") @db.Char(36)
+  ticketId   String    @map("ticket_id") @db.Char(36)
+  status     String    @db.VarChar(50)
+  ownerOrgId String    @map("owner_org_id") @db.Char(36)
+  actorId    String?   @map("actor_id") @db.Char(36)
+  enteredAt  DateTime  @default(now()) @map("entered_at")
+  exitedAt   DateTime? @map("exited_at")
+
+  ticket   Ticket       @relation(fields: [ticketId], references: [ticketId])
+  ownerOrg Organization @relation(fields: [ownerOrgId], references: [orgId])
+  actor    Agent?       @relation(fields: [actorId], references: [agentId])
+
+  @@map("ticket_status_history")
+}
+
+model SellerTemplate {
+  templateId         String         @id @default(uuid()) @map("template_id") @db.Char(36)
+  lineId             String         @map("line_id") @db.Char(36)
+  sellerId           String         @map("seller_id") @db.Char(36)
+  whatsappExternalId String         @map("whatsapp_external_id") @db.VarChar(255)
+  name               String?        @map("name") @db.VarChar(255)
+  category           String?        @map("category") @db.VarChar(100)
+  bodyContent        String?        @map("body_content") @db.Text
+  variables          Json?          @default("[]")
+  status             TemplateStatus @default(PENDING)
+
+  line   WhatsappLine @relation(fields: [lineId], references: [lineId])
+  seller Organization @relation(fields: [sellerId], references: [orgId])
+
+  @@map("seller_templates")
+}

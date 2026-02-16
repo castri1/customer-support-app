@@ -1,0 +1,25 @@
+{
+  "name": "@workspace/ctr-router",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A minimalistic router for AWS Lambda functions",
+  "keywords": ["router"],
+  "author": "Daniel Castrillon <daniel@melonn.com>",
+  "exports": {
+    ".": "./lib/index.ts",
+    "./*": "./lib/*.ts"
+  },
+  "scripts": {
+    "check:types": "tsc --noEmit",
+    "check": "biome check --write",
+    "clean": "rm -rf node_modules"
+  },
+  "dependencies": {
+    "aws-lambda": "catalog:"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,21 @@
+{
+	"name": "customer-support-monorepo",
+	"private": true,
+	"scripts": {
+		"dev": "pnpm --filter customer-support dev",
+		"build": "pnpm --filter customer-support build",
+		"lint": "biome check .",
+		"format": "biome format . --write",
+		"check": "biome check . --write"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "catalog:",
+		"typescript": "catalog:"
+	},
+	"pnpm": {
+		"overrides": {
+			"@types/react": "19.2.7",
+			"@types/react-dom": "19.2.3"
+		}
+	}
+}

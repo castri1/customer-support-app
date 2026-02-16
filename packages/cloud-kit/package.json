@@ -1,0 +1,35 @@
+{
+  "name": "@workspace/cloud-kit",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A reusable toolkit for building AWS Cloud applications using the AWS CDK. This package provides modular utilities and constructs for managing AWS Lambda, IAM roles, and CloudFormation stacks, streamlining infrastructure-as-code development.",
+  "keywords": [
+    "aws",
+    "aws-cdk",
+    "cloud-development-kit",
+    "infrastructure-as-code",
+    "lambda",
+    "iam",
+    "cloudformation",
+    "typescript",
+    "devops"
+  ],
+  "author": "Daniel Castrillon <daniel@melonn.com>",
+  "exports": {
+    "./*": "./lib/*.ts"
+  },
+  "scripts": {
+    "check:types": "tsc --noEmit",
+    "check": "biome check --write",
+    "clean": "rm -rf node_modules"
+  },
+  "dependencies": {
+    "aws-cdk": "catalog:",
+    "aws-cdk-lib": "catalog:",
+    "constructs": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

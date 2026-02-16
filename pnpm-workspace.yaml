@@ -1,0 +1,27 @@
+packages:
+  - "apps/*"
+  - "projects/*"
+  - "packages/*"
+
+catalog:
+  "@biomejs/biome": ^1
+  "@tsconfig/node22": ^22
+  "@types/node": ^22
+  "@types/aws-lambda": ^8
+  aws-cdk: ^2
+  aws-cdk-lib: ^2
+  esbuild: ^0
+  tsx: ^4
+  typescript: ^5
+  cosmiconfig: ^9
+  zod: ^4
+  constructs: ^10
+  aws-lambda: ^1
+  jest: ^30
+  ts-jest: ^29
+  ts-node: ^10
+  "@types/jest": ^30
+  "@prisma/client": ^7.4
+  "@trpc/server": ^11
+  dotenv: ^17.3.1
+  prisma: ^7.4
